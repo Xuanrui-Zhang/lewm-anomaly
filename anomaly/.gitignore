@@ -1,0 +1,11 @@
+# Runtime artifacts that are NOT reproducibility inputs.
+outputs/*.log
+outputs/run.log
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# NOTE: outputs/cache/ and outputs/scores/ are INTENTIONALLY committed.
+# They are tiny (~1.6 MB) sufficient statistics — committing them lets anyone
+# re-run calibration (03) and figures (04/07) with no GPU and no dataset.
+# Do not re-add them here.

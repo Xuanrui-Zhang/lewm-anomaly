@@ -1,0 +1,69 @@
+# Conformal Anomaly Detection on LeWM Cube — single source of truth.
+# Lock these values at hour 0; do not change mid-run.
+
+checkpoint:
+  # Frozen pretrained LeWM Cube checkpoint (dumped JEPA object, 20 epochs).
+  # Pre-dates the (reverted) Walsh-Hadamard mixer; loaded via torch.load.
+  # Ships with the repo under anomaly/checkpoints/ (plain 70 MB git blob).
+  # Resolved relative to the repo root by FrozenLeWM.resolve_path.
+  # device: cuda auto-falls-back to CPU.
+  path: anomaly/checkpoints/lewm_cube_epoch_20_object.ckpt
+  device: cuda
+  # Model contract (informational; inferred from the checkpoint at load time):
+  #   latent_dim D      = 192
+  #   history_window H  = 3      (predictor pos-embedding / causal context)
+  #   action_dim A      = 25     (frameskip 5 * raw action_dim 5, stacked)
+
+data:
+  cache_dir: anomaly/outputs/cache
+  dataset_name: ogbench/cube_single_expert   # source of nominal expert trajectories
+  num_calibration: 500    # nominal trajectories for conformal calibration
+  num_test_nominal: 500   # held-out nominal for false-positive estimation
+  num_test_perturbed: 100 # per (perturbation type, intensity, seed) cell
+
+eval:
+  trajectory_length: 40   # model-resolution steps; expert episodes are 201 env steps -> 40 model steps at frameskip 5
+  history_window: 3       # matches predictor context of the frozen checkpoint
+  frameskip: 5            # env steps per model step (matches training)
+  action_dim_raw: 5       # per-env-step action dim for OGBCube-single
+  aggregation: "max"      # global trajectory-level aggregator; fallback "mean"
+  local_window: 1         # local detector window (steps at the violation instant);
+                          # k=1 (single model-step) is optimal — see window sweep ablation
+  img_size: 224
+
+perturbations:
+  types: [visual, physical, gravity]     # action_noise is a paper-week extension
+  intensities: [low, med, high]
+  injection_timing: random               # random t in [10, T-10]
+  injection_lo: 10
+  injection_hi_margin: 10                # injection_t in [injection_lo, T - injection_hi_margin]
+  seeds: [0, 1, 2]
+
+  # Intensity -> underlying MuJoCo parameter mappings.
+  # No pre-existing VoE harness exists in LeWM; these are defined here and
+  # recorded so they appear in the report (see README "Deviations from spec").
+  # The ladder spans subtle (visual color, small teleport) to flagrant/unrealistic
+  # (far teleport, gravity flip) to show graceful degradation of detectability.
+  visual:
+    # Cube RGB color shift magnitude (L2 in [0,1] RGB space), applied at injection.
+    color_shift: {low: 0.10, med: 0.25, high: 0.50}
+  physical:
+    # Cube teleport displacement (meters); high = "far"/flagrant.
+    teleport_disp: {low: 0.05, med: 0.15, high: 0.40}
+  gravity:
+    # Vertical gravity override, upward accel (m/s^2). Default is -9.81 (down).
+    # 0.0 = weightless, 9.81 = inverted (cube falls up), 19.62 = strong inverted.
+    up_accel: {low: 0.0, med: 9.81, high: 19.62}
+
+calibration:
+  alpha: 0.05             # target false-positive rate
+
+scoring:
+  latent_score: "squared_l2"    # ||z_{t+1} - hat_z_{t+1}||^2
+  pixel_score: "interframe_mse" # ||o_{t+1} - o_t||^2 / (H*W*C)
+
+figures:
+  format: pdf
+  dpi: 300
+
+seed: 0                  # global default; scripts accept --seed to override

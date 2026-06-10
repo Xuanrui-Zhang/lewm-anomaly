@@ -1,0 +1,26 @@
+# --- runtime data caches (NEVER commit) ---
+data
+data/                         # 410GB+ HDF5 dataset cache; auto-downloaded by stable_worldmodel
+*.hdf5
+
+# --- python ---
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+*.egg-info/
+
+# --- anomaly run artifacts (regenerable) ---
+anomaly/outputs/*.log
+anomaly/outputs/run.log
+# NOTE: anomaly/outputs/{cache,scores,figures,tables} are INTENTIONALLY committed —
+# they are tiny (~4MB) sufficient statistics + results that let anyone regenerate
+# every figure with no GPU and no dataset. Do not add them here.
+
+# --- misc ---
+.DS_Store
+*.swp
+
+# pytest
+.pytest_cache/
